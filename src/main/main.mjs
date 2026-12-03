@@ -16,7 +16,7 @@ import { defaultSources } from './discovery/sources.mjs';
 import { setManualField, verifyField, acceptSiteValue, keepYourValue, revertChange, toFieldValue } from './opportunities.mjs';
 import { Assistant } from './ai.mjs';
 import { aiExtract, aiFit, aiTailor, aiDraftAnswer, aiShorten } from './aitasks.mjs';
-import { Geocoder } from './geocode.mjs';
+import { Geocoder, needsPlacing } from './geocode.mjs';
 import { Backups } from './backup.mjs';
 import { PortfolioFiles, kindOf } from './portfolio.mjs';
 import { buildReview, exportPackage } from './submission.mjs';
@@ -303,14 +303,21 @@ function registerIpc() {
     const now = new Date().toISOString();
     const opp = { url: url || null, status, origin: { kind: 'manual', discoveredAt: now }, fields: {}, custom: [], tags: [], notes: '', calendar: status === 'saved' ? true : undefined, check: { status: url ? 'not-checked' : 'manual' }, alsoListed: [], geo: null };
     for (const [k, v] of Object.entries(fields)) if (OPP_FIELDS.some((f) => f.key === k)) setManualField(opp, k, v, now);
-    return db.create('opportunities', opp);
+    const created = db.create('opportunities', opp);
+    placeMissing();
+    return created;
   });
   handle('opp:importUrl', async (url, opts = {}) => {
     const r = await discovery.importUrl(url, { status: opts.status || 'new', origin: { kind: 'url' } });
     log('import', `${url}: ${r.error ? r.error.kind : `${r.fieldsFound ?? 0} details`}`);
+    placeMissing();
     return { id: r.opportunity.id, existed: r.existed, fieldsFound: r.fieldsFound, error: r.error };
   });
-  handle('opp:setField', (id, key, v) => db.update('opportunities', id, (o) => setManualField(o, key, v)));
+  handle('opp:setField', (id, key, v) => {
+    const r = db.update('opportunities', id, (o) => setManualField(o, key, v));
+    if (key === 'location' || key === 'mode') placeMissing();
+    return r;
+  });
   handle('opp:verifyField', (id, key) => db.update('opportunities', id, (o) => verifyField(o, key)));
   handle('opp:verifyAll', (id, keys) => db.update('opportunities', id, (o) => { for (const k of keys || []) verifyField(o, k); }));
   handle('opp:acceptSite', (id, key) => db.update('opportunities', id, (o) => acceptSiteValue(o, key)));
@@ -347,29 +354,15 @@ function registerIpc() {
     const opp = db.get('opportunities', id);
     if (!opp) return null;
     if (!db.settings.map.geocode) return { error: 'Map lookups are off in Settings › Map. Set the position by hand instead.' };
-    const q = Geocoder.queryFor(opp);
-    if (!q) return { error: 'This opportunity has no location to look up.' };
+    if (!Geocoder.queryFor(opp)) return { error: 'This opportunity has no location to look up.' };
     try {
-      const hit = await geocoder.lookup(q);
-      if (!hit) { db.update('opportunities', id, (o) => { o.geo = { notFound: true, query: q, at: new Date().toISOString() }; }); return { notFound: true }; }
-      db.update('opportunities', id, (o) => { o.geo = { lat: hit.lat, lon: hit.lon, label: hit.label, query: q, source: 'lookup', type: hit.type }; });
-      return hit;
+      const geo = await geocoder.place(opp);
+      db.update('opportunities', id, (o) => { o.geo = geo; });
+      return geo;
     } catch (err) { return { error: err.message }; }
   });
-  handle('opp:geocodeMissing', async () => {
-    if (!db.settings.map.geocode) return { error: 'Map lookups are off in Settings › Map.' };
-    const todo = db.list('opportunities').filter((o) => o.status !== 'dismissed' && !o.geo && o.fields?.mode?.value !== 'Online' && Geocoder.queryFor(o)).slice(0, 40);
-    let found = 0;
-    for (const o of todo) {
-      try {
-        const q = Geocoder.queryFor(o);
-        const hit = await geocoder.lookup(q);
-        db.update('opportunities', o.id, (x) => { x.geo = hit ? { lat: hit.lat, lon: hit.lon, label: hit.label, query: q, source: 'lookup', type: hit.type } : { notFound: true, query: q, at: new Date().toISOString() }; });
-        if (hit) found += 1;
-      } catch (err) { return { found, error: err.message }; }
-    }
-    return { found, tried: todo.length };
-  });
+  handle('opp:geocodeMissing', () => placeMissing());
+  handle('map:placing', () => ({ running: Boolean(placing), pending: db.list('opportunities').filter(needsPlacing).length }));
   handle('opp:aiExtract', aiWrap(async (id) => {
     const c = await needAiConsent('read this opportunity page');
     if (c) return c;
@@ -691,6 +684,35 @@ function registerIpc() {
 
 // ---------------------------------------------------------------- background work
 
+// ---------------------------------------------------------------- map placement
+
+let placing = null;
+
+/** Places every opportunity that isn't on the map yet (or whose location changed), one lookup per second. */
+function placeMissing({ limit = 200 } = {}) {
+  if (placing) return placing;
+  if (!db?.settings.map?.geocode) return Promise.resolve({ off: true, found: 0, tried: 0 });
+  placing = (async () => {
+    let found = 0;
+    let tried = 0;
+    const ids = db.list('opportunities').filter(needsPlacing).slice(0, limit).map((o) => o.id);
+    for (const id of ids) {
+      const opp = db.get('opportunities', id);
+      if (!needsPlacing(opp) || !db.settings.map?.geocode) continue;
+      tried += 1;
+      const geo = await geocoder.place(opp);
+      if (!geo) continue;
+      db.update('opportunities', id, (o) => { if (o.geo?.source !== 'manual') o.geo = geo; });
+      if (geo.lat != null) found += 1;
+    }
+    if (tried) log('map', `placed ${found} of ${tried}`);
+    return { found, tried };
+  })()
+    .catch((err) => { log('map', err.message); return { error: `Couldn’t look up places right now (${err.message}). Atelier will try again later.` }; })
+    .finally(() => { placing = null; });
+  return placing;
+}
+
 function startBackgroundWork() {
   const tick = async () => {
     try { await backups.autoBackupIfDue(); } catch (err) { log('backup', `auto backup failed: ${err.message}`); }
@@ -698,6 +720,7 @@ function startBackgroundWork() {
     const every = Number(db.settings.general.discoverEveryHours || 0);
     const last = Date.parse(db.state.data.discovery?.lastRunAt || 0) || 0;
     if (every > 0 && Date.now() - last > every * 3600 * 1000 && !discovery.state.running) discovery.run().catch((err) => log('discovery', err.message));
+    placeMissing();
   };
   setTimeout(tick, process.env.ATELIER_E2E ? 3600 * 1000 : 40 * 1000);
   setInterval(tick, 30 * 60 * 1000);
@@ -748,7 +771,10 @@ app.whenReady().then(async () => {
     send('db:changed', name, data);
     if (name === 'settings') send('ai:info', assistant.describe());
   });
-  discovery.on('progress', (s) => send('discovery:progress', s));
+  discovery.on('progress', (s) => {
+    send('discovery:progress', s);
+    if (!s.running) placeMissing();
+  });
   updater.on('status', (s) => send('updates:status', s));
 
   app.setAboutPanelOptions({ applicationName: config.appName, applicationVersion: app.getVersion(), copyright: `© ${new Date().getFullYear()} Freeman Edwards` });

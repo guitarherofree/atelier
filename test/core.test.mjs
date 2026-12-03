@@ -226,7 +226,7 @@ test('discovery: patterns, learned patterns, feeds, past deadlines, blocked page
     db.files.sources.data.items = [];
     for (const s of fixtureSources(site.base)) db.create('sources', s);
     const notes = [];
-    const d = new Discovery({ db, fetcher: new Fetcher({ perHostDelayMs: 0, timeoutMs: 5000 }), snapshots: new Snapshots(path.join(dir, 'snap')), notify: (t, b) => notes.push(`${t}: ${b}`) });
+    const d = new Discovery({ db, fetcher: new Fetcher({ perHostDelayMs: 0, timeoutMs: 5000 }), snapshots: new Snapshots(path.join(dir, 'snap')), notify: (t, b) => notes.push(`${t}: ${b}`), now: () => NOW.getTime() });
     const state = await d.run();
     const runs = Object.fromEntries(db.list('sources').map((s) => [s.name, s.lastRun]));
     assert.equal(runs['Res Artis (test)'].found, 4);

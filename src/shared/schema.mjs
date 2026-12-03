@@ -279,6 +279,12 @@ export const FOCUS_FILTERS = [
 
 const NOT_RESIDENCIES = new Set(['Grant', 'Prize / award', 'Commission']);
 
+/** Residencies, fellowships and open calls; grants, prizes and commissions only when they're for a residency. */
+export function isResidencyLike(opp) {
+  if (!NOT_RESIDENCIES.has(opp?.fields?.type?.value)) return true;
+  return /\bresidenc|\bin[- ]residence\b/i.test(`${opp?.fields?.name?.value || ''} ${opp?.fields?.description?.value || ''}`);
+}
+
 export function isTimeAndSpace(opp) {
   return opp?.fields?.focus?.value === 'Time and space';
 }

@@ -6,7 +6,7 @@ A private Mac app for an artist career: find residencies and grants, judge how w
 
 ## Install
 
-1. Download `Atelier-<version>-mac-arm64.zip` from the [latest release](https://github.com/guitarherofree/atelier/releases/latest). The repository is private, so sign in to GitHub first.
+1. Download `Atelier-<version>-mac-arm64.zip` from the [latest release](https://github.com/guitarherofree/atelier/releases/latest).
 2. Double-click the zip, then drag **Atelier** into **Applications**.
 3. Open Atelier. The app is self-signed rather than notarized by Apple, so the first time macOS says it can’t verify the developer:
    - Open **System Settings › Privacy & Security**, scroll to *“Atelier” was blocked…*, and click **Open Anyway**.
@@ -20,7 +20,7 @@ Requires an Apple silicon Mac running macOS 12 or later.
 2. **Portfolio.** Drop images, video, audio or PDFs onto the Portfolio page. Add captions, years, media and projects.
 3. **Proposals & Text.** Start a proposal with **New proposal (guided)**, and save bios and statements you reuse.
 4. **Find new.** Click **Find new opportunities** (⌘R). Atelier reads your sources and puts what it finds in **Discover**.
-5. **Updates.** In **Settings › Updates**, paste a GitHub token so Atelier can see new releases. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with *Repository access › Only select repositories › guitarherofree/atelier* and *Permissions › Contents › Read-only*. If you already have a token for Oeuvre, you can edit it to add the atelier repository and paste the same token. It’s stored in your macOS Keychain.
+5. **Updates.** Nothing to set up. The repository is public, so Atelier checks its releases without a token. If you ever make the repository private again, paste a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with read-only *Contents* access to guitarherofree/atelier in **Settings › Updates**. It’s stored in your macOS Keychain.
 
 ## Using Atelier
 
@@ -30,7 +30,7 @@ Requires an Apple silicon Mac running macOS 12 or later.
 | **Opportunities** | Everything you saved. Each one shows every detail with where it came from, when it was last checked, and whether you should verify it. |
 | **Applications** | A board by stage (drag cards between columns). Each application has a checklist of materials, a tailored proposal, answers with word/character limits, work samples, recommendation letters, notes, and a final **Review & submit** step. |
 | **Calendar** | Deadlines, calls opening, residency dates, your own target dates and letter due dates. Choose which opportunities appear, and **Export to Apple Calendar**. |
-| **Map** | In-person and hybrid residencies on a map. Online opportunities are listed separately. |
+| **Map** | Residencies placed automatically from their listings. Each number shows how many opportunities are at that place; nearby places merge when you zoom out. Click a number to see those opportunities. Online opportunities are listed separately. |
 | **Portfolio** | Work samples with captions, project details, files and links. |
 | **Proposals & Text** | Reusable proposals (with versions) and saved text. Tailored copies for each opportunity sit under their original, which never changes. |
 | **Artist Profile** | Who you are, what you want, and what matters most when judging fit. |
@@ -120,7 +120,7 @@ If you change anything after confirming, the confirmation no longer counts and y
   - **Ollama** runs a model on your Mac: nothing leaves the computer.
   - **Claude (Anthropic API)** uses your own API key, stored in the Keychain. It also enables **Search with Claude**, which searches the web for opportunities.
   - **OpenAI-compatible server** points at any server you choose (for example LM Studio on your Mac).
-- **Map**: location names (never anything about you) are looked up with OpenStreetMap’s Nominatim when you ask, and cached. Map images load from CARTO. You can turn lookups off and place opportunities by hand.
+- **Map**: each listing’s place name (never anything about you) is looked up automatically with OpenStreetMap’s Nominatim, one a second, and cached. Map images load from CARTO. Turn lookups off in Settings › Map and place opportunities by hand instead.
 - **Secrets** (API keys, tokens) are stored in the macOS Keychain and are never in backups or exports.
 
 ## Backups and export
@@ -139,7 +139,7 @@ If you change anything after confirming, the confirmation no longer counts and y
 
 ## Updates
 
-Atelier checks your GitHub releases shortly after it opens and then daily (Settings › Updates). When there’s a new version, a notice appears in the sidebar: **Download and install** replaces the app and reopens it, with no Terminal involved. **Atelier › Check for Updates…** checks right away.
+Atelier checks the repository’s GitHub releases shortly after it opens and then daily (Settings › Updates). When there’s a new version, a notice appears in the sidebar: **Download and install** replaces the app and reopens it, with no Terminal involved. **Atelier › Check for Updates…** checks right away.
 
 ## Customizing
 
@@ -181,14 +181,10 @@ test/                   unit tests, a stand-in website, and the end-to-end walkt
    ## 1.1.0
    - What changed
    ```
-2. Commit, then tag and push:
-   ```sh
-   git tag v1.1.0
-   git push origin main v1.1.0
-   ```
-3. The **Release** workflow runs the tests, builds the app on an Apple silicon Mac, signs it ad hoc, and publishes `Atelier-1.1.0-mac-arm64.zip` with your changelog section as the release notes. You can also run it by hand from the repository’s **Actions** tab.
+2. Commit and push to `main`.
+3. The **Release** workflow sees a version that hasn’t been released yet. It runs the tests, builds the app on an Apple silicon Mac, signs it ad hoc, and publishes `Atelier-1.1.0-mac-arm64.zip` with your changelog section as the release notes. Pushing a `v1.1.0` tag, or running the workflow from the repository’s **Actions** tab, does the same.
 
-Private repositories get a monthly allowance of GitHub Actions minutes, and macOS minutes count 10× against it. Each release build takes about 5 minutes.
+The repository is public, so these builds don’t use up paid GitHub Actions minutes.
 
 ## Troubleshooting
 

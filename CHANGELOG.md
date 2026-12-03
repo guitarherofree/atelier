@@ -6,6 +6,9 @@
 - Time and space residencies get a badge on their cards. **Time & space?** means the page only hinted at it.
 - Opportunities you saved before this version get a focus from the page text Atelier already has. You can set the focus yourself when adding an opportunity by hand.
 - Web search suggestions include a time and space residency search.
+- **Map**: residencies are placed automatically from their listing's location, or from the page text when there isn't one, with no button to press. Each place shows a number for how many opportunities are there, and nearby places merge into one number when you zoom out. Click a number to see those opportunities beside the map. Rough placements (a whole state or country) say so, and **Move** puts anything in the right spot.
+- The map shows all residencies by default. Choose **Saved and applying**, **New in Discover** or **Everything, including grants** instead.
+- Updates no longer need a GitHub token, now that the repository is public.
 
 ## 1.0.0
 - Discover residencies, grants and open calls from ArtConnect, Res Artis, Art Infoland, Artist Communities Alliance, Rivet, TransArtists, Artenda and Piney Wood Atlas, plus your own sources, pasted links, entries by hand, web searches and Instagram #artistresidency (browse and capture, or the Graph API).

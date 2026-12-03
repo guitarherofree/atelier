@@ -6,7 +6,7 @@ const INVOKE = new Set([
   'profile:replace', 'settings:update', 'secrets:status', 'secrets:set', 'secrets:clear', 'col:create', 'col:update',
   'col:delete', 'col:reorder', 'opp:create', 'opp:importUrl', 'opp:setField', 'opp:verifyField', 'opp:verifyAll',
   'opp:acceptSite', 'opp:keepMine', 'opp:revert', 'opp:setStatus', 'opp:setStatusMany', 'opp:update', 'opp:delete',
-  'opp:recheck', 'opp:history', 'opp:geocode', 'opp:geocodeMissing', 'opp:aiExtract', 'opp:aiFit', 'discovery:run',
+  'opp:recheck', 'opp:history', 'opp:geocode', 'opp:geocodeMissing', 'map:placing', 'opp:aiExtract', 'opp:aiFit', 'discovery:run',
   'discovery:cancel', 'sources:test', 'sources:restoreDefaults', 'sources:signIn', 'search:suggestions', 'search:run',
   'browser:open', 'instagram:browse', 'app:create', 'app:update', 'app:delete', 'app:attachFile', 'file:open',
   'file:reveal', 'app:review', 'app:confirm', 'app:unconfirm', 'app:exportPackage', 'app:openPortal',

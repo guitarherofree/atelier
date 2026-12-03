@@ -9,15 +9,21 @@ const read = (p) => fs.readFileSync(path.join(dir, p), 'utf8');
 
 export function startFixtureServer(port = 0) {
   const state = { porteDeadline: '2027-02-01', porteFee: '€20', hits: {} };
+  // Two sample pages carry real deadlines. Serve them relative to today so the walkthrough keeps
+  // working as time passes (the unit tests read the files themselves, with their fixed dates).
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const inDays = (n) => new Date(Date.now() + n * 86400000);
+  const us = (d) => `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  const eu = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
   const pages = {
     '/resartis-open-calls/': () => read('site/listing-resartis.html'),
     '/open-call/porte-rouge-may-2027/': () => read('pages/resartis.html').replace('2027-02-01', state.porteDeadline).replace('application fee of €20', `application fee of ${state.porteFee}`),
     '/open-call/old-residency-2025/': () => '<html><body><main><h1>Old Residency 2025</h1><p>Application deadline: March 1, 2025. Located in Umbria, Italy. Open to all artists.</p></main></body></html>',
-    '/open-call/remote-studio-fellowship/': () => read('pages/online.html'),
+    '/open-call/remote-studio-fellowship/': () => read('pages/online.html').replace('October 1, 2026', us(inDays(-56))).replace('30 November 2026', eu(inDays(4))),
     '/calls': () => read('site/listing-auto.html'),
     '/opp/sound-field-residency-2027': () => read('pages/rivet.html'),
     '/opp/between-bridges-residency-2027': () => read('pages/artconnect.html').replace('</main>', '<p>Between Bridges offers time and space for self-directed work, with no expectation to produce or exhibit finished work.</p></main>'),
-    '/opp/hillside-studios-spring-2027': () => read('pages/aca.html').replace('</main>', '<p>Residents are required to lead two community workshops during their stay.</p></main>'),
+    '/opp/hillside-studios-spring-2027': () => read('pages/aca.html').replace('December 15, 2026', us(inDays(19))).replace('</main>', '<p>Residents are required to lead two community workshops during their stay.</p></main>'),
   };
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');

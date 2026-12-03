@@ -5,6 +5,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { dialog, shell, nativeTheme } from 'electron';
 import { startFixtureServer, fixtureSources } from '../fixture-server.mjs';
+import { isResidencyLike } from '../../src/shared/schema.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const out = path.resolve(process.env.ATELIER_SCREENSHOT_DIR || 'test/.tmp/shots');
@@ -297,8 +298,10 @@ export async function run({ app, win, db, discovery, updater, browser, backups, 
     await js(`window.atelier.invoke('app:update', ${JSON.stringify(app1.id)}, { targetDate: '2027-02-05', recommendations: [{ ...${JSON.stringify(db.get('applications', app1.id).recommendations[0])}, dueDate: '2027-02-10' }] })`);
     await go('calendar');
     await sleep(300);
-    // Jump to February 2027.
-    for (let i = 0; i < 3; i += 1) { await js(`document.querySelectorAll('.cal-head .btn')[1].click()`); await sleep(120); }
+    // Jump to February 2027 from whatever month it is now.
+    const today = new Date();
+    const steps = (2027 - today.getFullYear()) * 12 + (1 - today.getMonth());
+    for (let i = 0; i < Math.abs(steps); i += 1) { await js(`document.querySelectorAll('.cal-head .btn')[${steps > 0 ? 1 : 0}].click()`); await sleep(120); }
     check('calendar shows deadlines, targets and letters', await waitFor('document.querySelectorAll(".cal-item.kind-deadline").length >= 1 && document.querySelectorAll(".cal-item.kind-target").length >= 1 && document.querySelectorAll(".cal-item.kind-rec").length >= 1'));
     await shot('18-calendar');
     await click('.page-actions .btn-primary', 'Export to Apple Calendar');
@@ -312,11 +315,30 @@ export async function run({ app, win, db, discovery, updater, browser, backups, 
     // ---- map
     db.update('opportunities', oppByName('Remote Studio').id, (o) => { o.status = 'saved'; });
     await go('map');
-    await sleep(500);
-    await click('.map-side .btn', 'Look up locations');
-    check('locations placed on the map', await waitFor('document.querySelectorAll(".leaflet-marker-icon").length >= 2', 15000));
+    // Places are found on their own (after discovery, and again when the map opens). No button.
+    const onMap = () => db.list('opportunities').filter((o) => o.status !== 'dismissed' && isResidencyLike(o) && o.fields?.mode?.value !== 'Online' && o.geo?.lat != null);
+    const pinTotal = () => js('[...document.querySelectorAll(".num-pin")].reduce((n, e) => n + Number(e.textContent), 0)');
+    check('residencies placed on the map from their text', await waitFor('document.querySelectorAll(".num-pin").length >= 2', 20000), `${onMap().length} placed`);
+    await sleep(2500);
+    const expected = onMap().length;
+    check('marker numbers add up to the residencies placed', (await pinTotal()) === expected && expected >= 3, `${await pinTotal()} on pins, ${expected} placed`);
     check('online opportunities listed separately', (await js('document.querySelector(".map-side").innerText')).includes('Remote Studio Fellowship'));
     await shot('20-map');
+    const pinsBefore = await js('document.querySelectorAll(".num-pin").length');
+    for (let i = 0; i < 4; i++) { await js('document.querySelector(".leaflet-control-zoom-out")?.click()'); await sleep(350); }
+    const pinsAfter = await js('document.querySelectorAll(".num-pin").length');
+    check('nearby places merge into one number when zoomed out', pinsAfter < pinsBefore && (await pinTotal()) === expected, `${pinsBefore} → ${pinsAfter} markers, total ${await pinTotal()}`);
+    await shot('20a-map-zoomed-out');
+    // Clicking a number shows the opportunities there.
+    await js(`(() => { const pins = [...document.querySelectorAll('.num-pin')]; pins.sort((a, b) => Number(b.textContent) - Number(a.textContent)); pins[0].dispatchEvent(new MouseEvent('click', { bubbles: true })); })()`);
+    await sleep(800);
+    const shown = await js('[...document.querySelectorAll(".map-side .opp-card h3")].map((h) => h.textContent)');
+    const head = await js('document.querySelector(".map-selection-head h4")?.textContent || ""');
+    check('clicking a number shows those opportunities', shown.length >= 2 && head.startsWith(String(shown.length)), `${head}: ${shown.join(' | ')}`);
+    await shot('20b-map-selected');
+    await js(`document.querySelector('.map-side .opp-card').click()`);
+    await sleep(500);
+    check('a card on the map opens the opportunity', await js('!!document.querySelector(".field-row") && !document.querySelector(".map")'), 'detail view');
 
     // ---- portfolio, writing, profile, sources, settings
     await go('portfolio');

@@ -140,8 +140,8 @@ function Instagram({ s, set }) {
 function MapSettings({ s, set }) {
   return (
     <Section title="Map">
-      <FormRow label="Location lookups" hint="Sends only an opportunity’s location text (e.g. “Lisbon, Portugal”) to OpenStreetMap’s Nominatim service, then remembers the answer on this Mac.">
-        <Toggle checked={s.map?.geocode !== false} onChange={(v) => set({ map: { geocode: v } })} label="Look up locations automatically when I ask" />
+      <FormRow label="Location lookups" hint="Atelier reads where each opportunity is from its listing (the location, or the page text when there isn’t one) and sends only that place name (e.g. “Lisbon, Portugal”) to OpenStreetMap’s Nominatim service, one a second, then remembers the answer on this Mac.">
+        <Toggle checked={s.map?.geocode !== false} onChange={(v) => set({ map: { geocode: v } })} label="Place opportunities on the map automatically" />
       </FormRow>
       <p class="muted small">Map images come from CARTO and OpenStreetMap. With lookups off, place opportunities by hand on the Map page.</p>
     </Section>
@@ -166,7 +166,7 @@ function Updates({ s, set }) {
   useEffect(() => { call('updates:hasToken').then(setHasToken); }, [u.state]);
   const lastCheck = data.value && u.current;
   return (
-    <Section title="Updates" hint={`You have Atelier ${meta.value.version}. New versions come from your private GitHub repository’s releases.`}>
+    <Section title="Updates" hint={`You have Atelier ${meta.value.version}. New versions come from the releases of guitarherofree/atelier on GitHub.`}>
       <div class="update-box">
         {u.state === 'checking' && <p>Checking…</p>}
         {u.state === 'up-to-date' && <p>Atelier is up to date{u.note ? ` — ${u.note}` : '.'}</p>}
@@ -181,12 +181,12 @@ function Updates({ s, set }) {
         {u.state === 'ready' && <div><p>Atelier {u.latest?.version} is ready.</p><Button kind="primary" onClick={() => call('updates:install')}>Restart to update</Button></div>}
         {u.state === 'installing' && <p>Installing… Atelier will reopen.</p>}
         {u.state === 'error' && <p class="tone-bad">{u.error}</p>}
-        {(u.state === 'needs-token' || u.state === 'bad-token') && <p class={u.state === 'bad-token' ? 'tone-bad' : ''}>{u.state === 'bad-token' ? u.error : 'The repository is private, so Atelier needs a GitHub token to see its releases.'}</p>}
+        {(u.state === 'needs-token' || u.state === 'bad-token') && <p class={u.state === 'bad-token' ? 'tone-bad' : ''}>{u.state === 'bad-token' ? u.error : 'GitHub didn’t show the releases. If the repository is private, Atelier needs a GitHub token to see them.'}</p>}
         <Button icon={RefreshCw} onClick={() => call('updates:check')} disabled={u.state === 'checking' || u.state === 'downloading'}>Check for updates</Button>
       </div>
       <FormRow label="Automatic checks"><Toggle checked={s.updates?.checkAutomatically !== false} onChange={(v) => set({ updates: { checkAutomatically: v } })} label="Check in the background" /></FormRow>
       <FormRow label="How often"><Select value={String(s.updates?.checkEveryHours ?? 24)} onChange={(v) => set({ updates: { checkEveryHours: Number(v) } })} options={[{ value: '6', label: 'Every 6 hours' }, { value: '24', label: 'Daily' }, { value: '72', label: 'Every 3 days' }, { value: '168', label: 'Weekly' }]} /></FormRow>
-      <FormRow label="GitHub token" hint="Fine-grained token with read-only Contents access to guitarherofree/atelier. Stored in your Keychain.">
+      <FormRow label="GitHub token" hint="Only needed if the repository is private. A fine-grained token with read-only Contents access to guitarherofree/atelier, stored in your Keychain.">
         <div class="secret">
           {hasToken ? <Badge tone="ok" icon={KeyRound}>Saved</Badge> : <Badge tone="muted">Not set</Badge>}
           <input class="input mono" type="password" value={token} placeholder="github_pat_…" onInput={(e) => setToken(e.currentTarget.value)} />
@@ -239,9 +239,9 @@ function Privacy() {
         <li><ShieldCheck size={14} /> <b>Your profile, applications, proposals, portfolio and notes</b> are stored only in Atelier’s data folder on this Mac.</li>
         <li><ShieldCheck size={14} /> <b>Reading sources and pages</b>: Atelier downloads public web pages (and pages you can see when signed in through the Atelier browser). It sends nothing about you to those sites.</li>
         <li><ShieldCheck size={14} /> <b>AI</b>: {ai.provider === 'off' ? 'off.' : `${ai.label}${ai.leavesMac ? ` — text for the action you click goes to ${ai.destination}` : ' — runs on this Mac'}. Every request is listed in Settings › AI › Show activity.`}</li>
-        <li><ShieldCheck size={14} /> <b>Map</b>: location names are looked up with OpenStreetMap when you ask; map tiles load from CARTO.</li>
+        <li><ShieldCheck size={14} /> <b>Map</b>: each listing’s place name is looked up with OpenStreetMap automatically (turn this off under Map above); map tiles load from CARTO.</li>
         <li><ShieldCheck size={14} /> <b>Submitting</b>: Atelier never submits an application. After you confirm a review it opens the organizer’s form for you; recommendation requests open in Mail for you to send.</li>
-        <li><ShieldCheck size={14} /> <b>Updates</b>: Atelier asks GitHub for new releases of your private repository using your token.</li>
+        <li><ShieldCheck size={14} /> <b>Updates</b>: Atelier asks GitHub for new releases of guitarherofree/atelier (with your token, if you saved one).</li>
         <li><ShieldCheck size={14} /> <b>Secrets</b> (API keys, tokens) live in the macOS Keychain.</li>
       </ul>
       <Button kind="ghost" onClick={() => call('log:show')}>Show activity log</Button>

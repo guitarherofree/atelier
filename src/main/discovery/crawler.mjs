@@ -99,8 +99,9 @@ export function extractFromText(text, url, opts = {}) {
 }
 
 export class Discovery extends EventEmitter {
-  constructor({ db, fetcher, snapshots, log = () => {}, notify = () => {}, instagram = null }) {
+  constructor({ db, fetcher, snapshots, log = () => {}, notify = () => {}, instagram = null, now = () => Date.now() }) {
     super();
+    this.now = now; // the clock, so past-deadline checks can be tested on a fixed date
     this.db = db;
     this.fetcher = fetcher;
     this.snapshots = snapshots;
@@ -257,7 +258,7 @@ export class Discovery extends EventEmitter {
 
     const col = await this.collect(src, { signal });
     Object.assign(result, { errors: col.errors.slice(0, 8), learnedPattern: col.learnedPattern, pages: col.pages, found: col.candidates.size });
-    const today = todayISO();
+    const today = todayISO(new Date(this.now()));
     const seen = new Set(this.#seen(src.id));
     const fresh = [];
     for (const c of col.candidates.values()) {
@@ -299,11 +300,11 @@ export class Discovery extends EventEmitter {
       } else {
         const page = await this.fetcher.getPage(c.url, { render: src.render || 'auto', signal });
         finalUrl = page.url || c.url;
-        extraction = extractOpportunity(page.html, finalUrl, { hints: c.hints, aggregator: src.aggregator !== false });
+        extraction = extractOpportunity(page.html, finalUrl, { hints: c.hints, aggregator: src.aggregator !== false, now: new Date(this.now()) });
       }
       this.#markSeen(src.id, c.key);
       const dl = extraction.fields.deadline?.value;
-      if (dl && dl !== 'rolling' && dl < isoDate(new Date(Date.now() - 2 * 86400000))) return 'past';
+      if (dl && dl !== 'rolling' && dl < isoDate(new Date(this.now() - 2 * 86400000))) return 'past';
       const dup = this.#findDuplicate(extraction);
       if (dup) {
         this.db.update('opportunities', dup.id, (o) => {
@@ -337,7 +338,7 @@ export class Discovery extends EventEmitter {
     if (first) {
       try {
         const page = await this.fetcher.getPage(first.url, { render: src.render || 'auto' });
-        const ex = extractOpportunity(page.html, page.url, { hints: first.hints, aggregator: src.aggregator !== false });
+        const ex = extractOpportunity(page.html, page.url, { hints: first.hints, aggregator: src.aggregator !== false, now: new Date(this.now()) });
         sample = { url: page.url, rendered: page.rendered, fields: Object.fromEntries(Object.entries(ex.fields).map(([k, v]) => [k, { value: v.value, method: v.method, confidence: v.confidence }])) };
       } catch (err) {
         sample = { url: first.url, error: err.message, kind: err.kind };
@@ -476,13 +477,13 @@ export class Discovery extends EventEmitter {
     if (!days || this.rechecking) return [];
     this.rechecking = true;
     try {
-      const cutoff = Date.now() - days * 86400000;
-      const today = todayISO();
+      const cutoff = this.now() - days * 86400000;
+      const today = todayISO(new Date(this.now()));
       const due = this.db.list('opportunities').filter((o) => {
         if (!o.url || o.status === 'dismissed') return false;
         if (!(o.status === 'saved' || this.#hasApplication(o.id))) return false;
         const dl = o.fields?.deadline?.value;
-        if (dl && dl !== 'rolling' && dl < isoDate(new Date(Date.now() - 7 * 86400000))) return false;
+        if (dl && dl !== 'rolling' && dl < isoDate(new Date(this.now() - 7 * 86400000))) return false;
         const last = Date.parse(o.check?.lastCheckedAt || 0) || 0;
         const attempt = Date.parse(o.check?.lastAttemptAt || 0) || 0;
         if (o.check?.error && Date.now() - attempt < 86400000) return false;

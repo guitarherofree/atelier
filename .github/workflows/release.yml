@@ -1,13 +1,15 @@
 # Builds Atelier on an Apple silicon Mac and publishes a GitHub Release.
 # Atelier's "Check for Updates…" reads these releases.
 #
-# To release: add a "## <version>" section to CHANGELOG.md, then
-#   git tag v1.2.0 && git push origin v1.2.0
-# or run this workflow by hand from the Actions tab and type a version.
+# To release: add a "## <version>" section at the top of CHANGELOG.md and push it to main.
+# The release builds when that version hasn't been released yet. A v* tag, or running this
+# workflow by hand from the Actions tab with a version, works too.
 name: Release
 
 on:
   push:
+    branches: [main]
+    paths: ['CHANGELOG.md']
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -23,7 +25,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  decide:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            V="${INPUT_VERSION#v}"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            V="${GITHUB_REF_NAME#v}"
+          else
+            V=$(grep -m1 -E '^## [0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | sed -E 's/^## ([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
+            if [[ -z "$V" ]]; then
+              echo "No '## x.y.z' section at the top of CHANGELOG.md: nothing to release."
+            elif gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "v$V is already released: nothing to do."
+              V=""
+            fi
+          fi
+          echo "Version to release: ${V:-none}"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
   mac:
+    needs: decide
+    if: needs.decide.outputs.version != ''
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -35,8 +66,9 @@ jobs:
           cache: npm
 
       - name: Set version
+        env:
+          V: ${{ needs.decide.outputs.version }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then V="${GITHUB_REF_NAME#v}"; else V="${{ inputs.version }}"; V="${V#v}"; fi
           npm version "$V" --no-git-tag-version --allow-same-version
           echo "VERSION=$V" >> "$GITHUB_ENV"
 
