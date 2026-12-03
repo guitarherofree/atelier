@@ -1,6 +1,6 @@
 # Atelier
 
-A private Mac app for an artist career: find residencies and grants, judge how well each one fits you, and prepare, review and track your applications. Everything you enter stays on your Mac.
+A personal Mac app for an artist career: find residencies and grants, judge how well each one fits you, and prepare, review and track your applications. Everything you enter stays on your Mac.
 
 ---
 
