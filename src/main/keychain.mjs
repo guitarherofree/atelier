@@ -14,6 +14,7 @@ export const SECRETS = {
   openai: { service: 'Atelier OpenAI-compatible Key', label: 'API key for an OpenAI-compatible server' },
   brave: { service: 'Atelier Brave Search Key', label: 'Brave Search API key' },
   instagram: { service: 'Atelier Instagram Token', label: 'Instagram Graph API token' },
+  carto: { service: 'Atelier CARTO Basemaps Key', label: 'CARTO basemaps key' },
 };
 const ACCOUNT = 'atelier';
 

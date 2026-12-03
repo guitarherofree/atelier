@@ -4,6 +4,7 @@ import { RefreshCw, Download, KeyRound, FolderOpen, Archive, Upload, ShieldCheck
 import { data, meta, updates, call, refreshSecrets, toast } from '../lib/store.js';
 import { Button, Section, FormRow, Select, Toggle, TextInput, Badge } from '../components/Common.jsx';
 import { ago, bytes, fmtDate } from '../lib/format.js';
+import { MAP_STYLES, validTileUrl } from '../../shared/maptiles.mjs';
 
 const SECTIONS = [
   ['general', 'General'], ['ai', 'AI'], ['search', 'Search'], ['instagram', 'Instagram'], ['map', 'Map'], ['calendar', 'Calendar'],
@@ -138,12 +139,31 @@ function Instagram({ s, set }) {
 }
 
 function MapSettings({ s, set }) {
+  const m = s.map || {};
   return (
     <Section title="Map">
       <FormRow label="Location lookups" hint="Atelier reads where each opportunity is from its listing (the location, or the page text when there isn’t one) and sends only that place name (e.g. “Lisbon, Portugal”) to OpenStreetMap’s Nominatim service, one a second, then remembers the answer on this Mac.">
         <Toggle checked={s.map?.geocode !== false} onChange={(v) => set({ map: { geocode: v } })} label="Place opportunities on the map automatically" />
       </FormRow>
-      <p class="muted small">Map images come from CARTO and OpenStreetMap. With lookups off, place opportunities by hand on the Map page.</p>
+      <FormRow label="Map images" hint="Where the map’s background comes from. OpenStreetMap needs nothing; Atelier names itself when it asks for images, as their policy requires.">
+        <Select value={m.style || 'osm'} onChange={(v) => set({ map: { style: v } })} options={MAP_STYLES} />
+      </FormRow>
+      {m.style === 'carto' && (
+        <FormRow label="CARTO key" hint={<>CARTO’s basemaps need a free key since 2026. Get one at <a href="https://carto.com/basemaps/apikey/" target="_blank" rel="noopener">carto.com/basemaps/apikey</a> (free for personal use, no account needed). Stored in your macOS Keychain.</>}>
+          <SecretField name="carto" placeholder="CARTO basemaps key" />
+        </FormRow>
+      )}
+      {m.style === 'custom' && (
+        <>
+          <FormRow label="Tile address" hint={validTileUrl(m.customUrl) || !m.customUrl ? 'An https address with {z}, {x} and {y}, e.g. https://tile.example.org/{z}/{x}/{y}.png. Add {s} for subdomains a, b and c.' : 'This address needs to start with https:// and contain {z}, {x} and {y}. Until it does, the map uses OpenStreetMap.'}>
+            <TextInput class="mono" value={m.customUrl || ''} placeholder="https://…/{z}/{x}/{y}.png" onSave={(v) => set({ map: { customUrl: v.trim() } })} />
+          </FormRow>
+          <FormRow label="Credit line" hint="Shown in the corner of the map, as the provider requires.">
+            <TextInput value={m.customAttribution || ''} placeholder="© OpenStreetMap contributors" onSave={(v) => set({ map: { customAttribution: v.trim() } })} />
+          </FormRow>
+        </>
+      )}
+      <p class="muted small">With lookups off, place opportunities by hand on the Map page.</p>
     </Section>
   );
 }

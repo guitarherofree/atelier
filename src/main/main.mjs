@@ -1,5 +1,5 @@
 // Atelier — main process: data, discovery, files, updates, and the bridge to the window.
-import { app, BrowserWindow, ipcMain, dialog, shell, screen, Notification } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, shell, screen, Notification, session } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
@@ -17,6 +17,7 @@ import { setManualField, verifyField, acceptSiteValue, keepYourValue, revertChan
 import { Assistant } from './ai.mjs';
 import { aiExtract, aiFit, aiTailor, aiDraftAnswer, aiShorten } from './aitasks.mjs';
 import { Geocoder, needsPlacing } from './geocode.mjs';
+import { tileLayerConfig, tileHostPatterns } from '../shared/maptiles.mjs';
 import { Backups } from './backup.mjs';
 import { PortfolioFiles, kindOf } from './portfolio.mjs';
 import { buildReview, exportPackage } from './submission.mjs';
@@ -270,7 +271,6 @@ function registerIpc() {
     ai: assistant.describe(),
     recovered: db.recovered,
     dataDir,
-    map: { tiles: config.map.tiles, attribution: config.map.attribution },
   }));
   handle('state:saveUi', (ui) => { db.state.data.ui = ui; db.state.save(); });
   handle('ui:confirm', (o) => confirm(o || {}));
@@ -362,6 +362,11 @@ function registerIpc() {
     } catch (err) { return { error: err.message }; }
   });
   handle('opp:geocodeMissing', () => placeMissing());
+  handle('map:tiles', async () => {
+    const tiles = tileLayerConfig(db.settings.map, { cartoKey: await keychain.get('carto').catch(() => null), osmUrl: process.env.ATELIER_TILE_URL || undefined });
+    identifyTileRequests(tiles.url);
+    return tiles;
+  });
   handle('map:placing', () => ({ running: Boolean(placing), pending: db.list('opportunities').filter(needsPlacing).length }));
   handle('opp:aiExtract', aiWrap(async (id) => {
     const c = await needAiConsent('read this opportunity page');
@@ -711,6 +716,21 @@ function placeMissing({ limit = 200 } = {}) {
     .catch((err) => { log('map', err.message); return { error: `Couldn’t look up places right now (${err.message}). Atelier will try again later.` }; })
     .finally(() => { placing = null; });
   return placing;
+}
+
+/**
+ * Map tiles load in the window like images. Give those requests Atelier's own User-Agent and no
+ * Referer, as OpenStreetMap's tile policy asks of desktop apps (and harmless for other providers).
+ */
+function identifyTileRequests(url) {
+  const urls = tileHostPatterns(url);
+  if (!urls.length) return;
+  const ua = config.map.userAgent(app.getVersion());
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls }, (details, done) => {
+    const requestHeaders = { ...details.requestHeaders, 'User-Agent': ua };
+    delete requestHeaders.Referer;
+    done({ requestHeaders });
+  });
 }
 
 function startBackgroundWork() {

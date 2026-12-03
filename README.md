@@ -120,7 +120,7 @@ If you change anything after confirming, the confirmation no longer counts and y
   - **Ollama** runs a model on your Mac: nothing leaves the computer.
   - **Claude (Anthropic API)** uses your own API key, stored in the Keychain. It also enables **Search with Claude**, which searches the web for opportunities.
   - **OpenAI-compatible server** points at any server you choose (for example LM Studio on your Mac).
-- **Map**: each listing’s place name (never anything about you) is looked up automatically with OpenStreetMap’s Nominatim, one a second, and cached. Map images load from CARTO. Turn lookups off in Settings › Map and place opportunities by hand instead.
+- **Map**: each listing’s place name (never anything about you) is looked up automatically with OpenStreetMap’s Nominatim, one a second, and cached. Map images load from OpenStreetMap, and Atelier names itself when it asks for them, as their policy requires. Turn lookups off in Settings › Map and place opportunities by hand instead.
 - **Secrets** (API keys, tokens) are stored in the macOS Keychain and are never in backups or exports.
 
 ## Backups and export
@@ -146,6 +146,7 @@ Atelier checks the repository’s GitHub releases shortly after it opens and the
 - **Sources**: edit any source’s pages, link pattern, pagination and JavaScript handling, or add your own (Sources › Add source).
 - **Fit**: set what matters in Artist Profile › What matters most.
 - **Opportunity fields**: add your own fields to any opportunity (Notes & tags › Your own fields), plus tags and notes.
+- **Map images**: Settings › Map › Map images chooses OpenStreetMap (the default, no key), CARTO Voyager (needs a [free CARTO key](https://carto.com/basemaps/apikey/)), or any tile service address with `{z}/{x}/{y}`.
 - **Look**: colors and fonts are in `src/renderer/theme.css` (light and dark). Defaults for settings are in `src/config.mjs`. Rebuild with `npm start`, or publish a release.
 
 ## Development
@@ -192,4 +193,5 @@ The repository is public, so these builds don’t use up paid GitHub Actions min
 - **“The site refused automated access”**: open the page in the Atelier browser (it may ask you to pass a check or sign in), then click **Capture**.
 - **A detail looks wrong**: click the pencil and correct it. Your value is kept from then on, and Atelier tells you if the site later says something different.
 - **AI buttons are greyed out**: turn on a provider in Settings › AI and click **Test connection**.
+- **The map says “API key required”**: that’s CARTO’s watermark. Choose OpenStreetMap in Settings › Map › Map images, or add a CARTO key there.
 - **“Atelier can’t write to …” when installing an update**: move Atelier into Applications, open it from there, and try again.

@@ -26,12 +26,12 @@ const config = {
 
   geocoding: {
     endpoint: 'https://nominatim.openstreetmap.org/search',
-    userAgent: 'Atelier/1.0 (private artist-career app; personal use)',
+    userAgent: 'Atelier (personal artist-career app; +https://github.com/guitarherofree/atelier)',
   },
 
   map: {
-    tiles: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    attribution: '© OpenStreetMap contributors © CARTO',
+    // Sent with map tile requests, as OpenStreetMap's tile policy asks of desktop apps.
+    userAgent: (version) => `Atelier/${version} (+https://github.com/guitarherofree/atelier)`,
   },
 };
 
@@ -67,6 +67,9 @@ export const DEFAULT_SETTINGS = {
   },
   map: {
     geocode: true,
+    style: 'osm', // osm | carto | custom (see src/main/maptiles.mjs)
+    customUrl: '',
+    customAttribution: '',
   },
   calendar: {
     alarmsDaysBefore: [7, 1],

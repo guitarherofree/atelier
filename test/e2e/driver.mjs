@@ -58,6 +58,7 @@ export async function run({ app, win, db, discovery, updater, browser, backups, 
   const site = await startFixtureServer();
   const mocks = startMocks(47131);
   process.env.ATELIER_GEOCODE_ENDPOINT = `${site.base}/geocode`;
+  process.env.ATELIER_TILE_URL = `${site.base}/tiles/{z}/{x}/{y}.png`;
 
   // Dialogs answer themselves; links and files are recorded instead of opened.
   const opened = [];
@@ -323,6 +324,16 @@ export async function run({ app, win, db, discovery, updater, browser, backups, 
     const expected = onMap().length;
     check('marker numbers add up to the residencies placed', (await pinTotal()) === expected && expected >= 3, `${await pinTotal()} on pins, ${expected} placed`);
     check('online opportunities listed separately', (await js('document.querySelector(".map-side").innerText')).includes('Remote Studio Fellowship'));
+    // Map images: OpenStreetMap by default (no key), asked for in Atelier's own name with no Referer.
+    check('map images load without an API key', await waitFor('[...document.querySelectorAll(".leaflet-tile")].some((t) => t.src.includes("/tiles/") && t.complete)', 10000) && !(await js('document.body.innerHTML.includes("cartocdn")')));
+    const tileReq = (site.state.tileRequests || []).at(-1) || {};
+    check('tile requests name Atelier, as OpenStreetMap asks', /^Atelier\/\d+\.\d+\.\d+ \(\+https:\/\/github\.com\/guitarherofree\/atelier\)$/.test(tileReq.ua) && !tileReq.referer, `${tileReq.ua} | referer: ${tileReq.referer || 'none'}`);
+    check('OpenStreetMap credit shown on the map', (await js('document.querySelector(".leaflet-control-attribution")?.textContent || ""')).includes('OpenStreetMap'));
+    db.updateSettings({ map: { style: 'carto' } });
+    check('CARTO without a key falls back to OpenStreetMap and says why', await waitFor('(document.querySelector(".map-notice")?.textContent || "").includes("CARTO needs an API key")', 6000));
+    await shot('20c-map-carto-needs-key');
+    db.updateSettings({ map: { style: 'osm' } });
+    check('the notice goes when OpenStreetMap is chosen again', await waitFor('!document.querySelector(".map-notice")', 6000));
     await shot('20-map');
     const pinsBefore = await js('document.querySelectorAll(".num-pin").length');
     for (let i = 0; i < 4; i++) { await js('document.querySelector(".leaflet-control-zoom-out")?.click()'); await sleep(350); }

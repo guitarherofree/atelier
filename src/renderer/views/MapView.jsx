@@ -85,6 +85,10 @@ export function MapView() {
   const [zoom, setZoom] = useState(2);
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState('');
+  const tiles = useRef(null);
+  const [tileNotice, setTileNotice] = useState('');
+  const ms = data.value.settings.map || {};
+  const tileSig = `${ms.style || 'osm'}|${ms.customUrl || ''}|${ms.customAttribution || ''}|${meta.value.secrets?.carto ? 1 : 0}`;
   const apps = appByOpp.value;
   const lookupsOn = data.value.settings.map?.geocode !== false;
 
@@ -113,14 +117,29 @@ export function MapView() {
   useEffect(() => {
     if (!el.current || map.current) return;
     const m = L.map(el.current, { worldCopyJump: true, zoomControl: true, attributionControl: true }).setView([30, -20], 2);
-    L.tileLayer(meta.value.map?.tiles || 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      attribution: meta.value.map?.attribution || '© OpenStreetMap contributors © CARTO', subdomains: 'abcd', maxZoom: 18,
-    }).addTo(m);
     layer.current = L.layerGroup().addTo(m);
     map.current = m;
     m.on('zoomend', () => setZoom(m.getZoom()));
     return () => { m.remove(); map.current = null; };
   }, []);
+
+  // The background map, from the source chosen in Settings › Map (OpenStreetMap by default).
+  useEffect(() => {
+    let live = true;
+    call('map:tiles').then((t) => {
+      const m = map.current;
+      if (!live || !m || !t?.url) return;
+      tiles.current?.remove();
+      tiles.current = L.tileLayer(t.url, {
+        attribution: t.attribution,
+        maxZoom: t.maxZoom || 19,
+        className: `tiles-${t.style}`,
+        ...(t.subdomains ? { subdomains: t.subdomains } : {}),
+      }).addTo(m);
+      setTileNotice(t.notice || '');
+    });
+    return () => { live = false; };
+  }, [tileSig]);
 
   // Clicking the map: places an opportunity by hand, or clears the selection.
   useEffect(() => {
@@ -190,6 +209,7 @@ export function MapView() {
       <div class={`map-layout${selPlaces.length ? ' has-selection' : ''}`}>
         <div class="map-wrap">
           <div ref={el} class="map" />
+          {tileNotice && <div class="map-notice">{tileNotice} <button type="button" class="link" onClick={() => go('settings', { section: 'map' })}>Open Settings</button></div>}
           {placing && waiting.length > 0 && <div class="map-status"><Loader size={13} class="spin" /> Finding places for {waiting.length} opportunit{waiting.length === 1 ? 'y' : 'ies'}…</div>}
           {movingOpp && <div class="map-placing">Click the map where “{oppName(movingOpp)}” is. <button type="button" class="link" onClick={() => setMoving(null)}>Cancel</button></div>}
         </div>

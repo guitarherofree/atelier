@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+- **Map images work again.** CARTO, where the map's background came from, now requires an API key and stamps "API key required" on every image without one. The map now uses OpenStreetMap's own images, which need no key. Atelier identifies itself to OpenStreetMap as their tile policy asks, and the credit is shown on the map.
+- **Settings › Map › Map images**: keep OpenStreetMap, switch back to CARTO Voyager with a free CARTO key (stored in your Keychain), or use any other tile service's address. If something's missing, the map says why and uses OpenStreetMap meanwhile.
+- In dark mode the map is darkened to match.
+
 ## 1.1.0
 - New **Residency focus** detail: Time and space, Project-based, Public engagement or Work exchange, read from each page's wording, with the quote it came from and how sure Atelier is.
 - Filter Discover, Opportunities and Map by focus: **Time & space**, **Time & space or not stated**, or **Project or duties required**. Atelier remembers the filter you chose.

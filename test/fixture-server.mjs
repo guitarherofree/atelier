@@ -28,6 +28,12 @@ export function startFixtureServer(port = 0) {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     state.hits[url.pathname] = (state.hits[url.pathname] || 0) + 1;
+    if (url.pathname.startsWith('/tiles/')) {
+      // Stand-in map tiles: remember how the app identified itself.
+      state.tileRequests = (state.tileRequests || []).concat({ ua: req.headers['user-agent'] || '', referer: req.headers.referer || '' }).slice(-50);
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=604800' });
+      return res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+    }
     if (url.pathname === '/open-call/blocked-call-2027/') {
       res.writeHead(403, { 'content-type': 'text/html' });
       return res.end('<html><head><title>Just a moment...</title></head><body>Checking your browser before accessing. cf-browser-verification</body></html>');

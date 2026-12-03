@@ -82,7 +82,8 @@ test('placing tries the most precise query first and says when it is approximate
   assert.equal((await g.place(opp('Germany'))).approximate, true, 'a whole country is approximate');
   const none = await g.place(opp('Atlantis'));
   assert.deepEqual([none.notFound, none.key], [true, 'Atlantis']);
-  assert.deepEqual(await g.place(opp('')), { noLocation: true, key: null, at: (await g.place(opp(''))).at });
+  const empty = await g.place(opp(''));
+  assert.deepEqual([empty.noLocation, empty.key], [true, null]);
   // Answers are cached: asking again sends nothing.
   const before = asked.length;
   await g.place(opp('Kreuzberg Studios, Berlin, Germany'));
